@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Playable · Leaderboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Pinyon+Script&family=Spectral:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet" />
+<style>
+  /* ============================================================
+     Augusta-style manual scoreboard.  "Masters Green" ~ Pantone 342.
+     Red = leading, Green = trailing.  Add a week in the <script>.
+     ============================================================ */
+  :root{
+    --board:#2f7d54; --board-dark:#236343;
+    --frame:#f1ede0; --plate:#f4f1e4; --line:#b6c7b0;
+    --ink:#173f2a;   --red:#c1121f;   --grn:#1d6b3a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:#e8e4d6;color:var(--ink);
+    font-family:"Spectral",Georgia,"Times New Roman",serif;
+    min-height:100vh;padding:40px 16px 72px;
+  }
+  .stage{max-width:1080px;margin:0 auto;}
+
+  /* league mark */
+  .mark{text-align:center;margin-bottom:30px;}
+  .mark .league{font-family:"Pinyon Script",cursive;font-size:54px;line-height:1;color:#1d6b3a;margin:0;}
+  .mark .event{margin-top:6px;font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:#5a6b5c;}
+  .mark .course{margin-top:4px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#7a8a7c;}
+
+  .kicker{
+    text-align:center;font-size:13px;letter-spacing:.28em;text-transform:uppercase;
+    color:#5a6b5c;margin:0 0 14px;
+  }
+
+  /* board */
+  .board{
+    background:var(--board);border-radius:4px;padding:14px;border:6px solid var(--frame);
+    box-shadow:0 1px 0 2px rgba(0,0,0,.12) inset, 0 14px 28px rgba(0,0,0,.22);
+  }
+  .cap-wrap{display:flex;justify-content:center;}
+  .cap{
+    width:min(420px,70%);height:62px;margin-bottom:-2px;background:var(--board);
+    border:6px solid var(--frame);border-bottom:none;border-radius:180px 180px 0 0;
+    display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;
+  }
+  .cap span{color:var(--frame);font-weight:700;letter-spacing:.18em;font-size:22px;text-transform:uppercase;text-shadow:0 1px 0 rgba(0,0,0,.25);}
+
+  /* grid */
+  .scroll{overflow-x:auto;}
+  table{border-collapse:separate;border-spacing:3px;width:100%;}
+  th,td{text-align:center;}
+  thead th{background:var(--plate);color:var(--ink);font-weight:700;font-size:15px;height:30px;min-width:34px;border:1px solid var(--line);}
+  thead th.prior{width:44px;font-size:11px;letter-spacing:.12em;}
+  thead th.rowhd{width:148px;text-align:right;padding-right:12px;letter-spacing:.14em;font-size:13px;text-transform:uppercase;}
+  tr.par th, tr.par td{background:#e8e6d6;color:var(--ink);font-size:14px;}
+  tbody td{background:var(--plate);height:36px;min-width:34px;border:1px solid var(--line);font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;}
+  tbody td.prior{font-size:16px;color:var(--ink);}
+  tbody td.name{text-align:right;padding-right:12px;font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);font-weight:700;white-space:nowrap;}
+  td.red{color:var(--red);}
+  td.grn{color:var(--grn);}
+
+  /* result / season boards */
+  .rb thead th.rowhd, .rb tbody td.name{text-align:left;padding-left:12px;}
+  .rb td.pts{color:var(--red);}
+  .rb td.wk{color:var(--ink);font-weight:500;font-size:15px;}
+  .rb td.pos{width:44px;color:var(--ink);}
+  tbody tr.lead td{box-shadow:inset 0 0 0 2px rgba(193,18,31,.35);}
+
+  /* week tabs */
+  .tabs{display:flex;gap:6px;justify-content:center;margin:38px 0 22px;flex-wrap:wrap;}
+  .tab{
+    font-family:"Spectral",serif;background:none;border:none;cursor:pointer;
+    font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:#5a6b5c;
+    padding:6px 12px;border-bottom:2px solid transparent;
+  }
+  .tab.active{color:#1d6b3a;border-bottom-color:#1d6b3a;font-weight:700;}
+
+  .week-head{text-align:center;margin-bottom:18px;}
+  .week-head h2{margin:0;font-size:20px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);}
+  .week-head .meta{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#6b7a6d;margin-top:5px;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+  .panel .board + .board, .panel .cap-wrap{margin-top:26px;}
+
+  .caption{text-align:center;color:#6b7a6d;font-size:12px;margin-top:22px;font-style:italic;}
+  @media (max-width:560px){
+    .mark .league{font-size:42px;}
+    thead th.rowhd,tbody td.name{width:auto;min-width:92px;}
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <div class="mark">
+    <h1 class="league">&ldquo;Playable&rdquo;</h1>
+    <div class="event" id="event"></div>
+    <div class="course" id="course"></div>
+  </div>
+
+  <!-- ===== SEASON STANDINGS ===== -->
+  <p class="kicker">Season Standings</p>
+  <section class="board rb">
+    <div class="scroll"><table id="season"></table></div>
+  </section>
+
+  <!-- ===== WEEK SELECTOR ===== -->
+  <div class="tabs" id="tabs"></div>
+  <div id="panels"></div>
+</div>
+
+<script>
+/* =================================================================
+   DATA — add a week object and it appears automatically.
+   official: the points awarded that week (entered, not computed).
+   card:     optional hole-by-hole match-play detail.
+   ================================================================= */
+const ROSTER = ["Grant","Conor","Nick"];
+const SUBTITLE = "A Season Unlike Any Other";
+const COURSE = "Arthur B. Sim Golf Course";
+
+const WEEKS = [
+  {
+    n: 1,
+    venue: "",
+    official: { Grant:1, Nick:0.5, Conor:0.5 },
+    card: null,
+  },
+  {
+    n: 2,
+    venue: "Arthur B. Sim Golf Course · Wichita",
+    official: { Conor:1, Nick:0.5, Grant:0 },
+    card: {
+      par: [4,4,4,4,4,3,5,4,4],
+      players: [
+        { name:"Conor", scores:[4,7,4,5,5,3,6,4,5], match:[0.5,0.5,1,2,2.5,3,3.5,4.5,5] },
+        { name:"Nick",  scores:[4,6,5,7,6,4,6,4,5], match:[0.5,1,2,2.5,2.5,2.5,3,3.5,4] },
+        { name:"Grant", scores:[5,5,7,5,5,3,6,7,6], match:[1,2,2,2,2.5,3,3.5,3.5,3.5] },
+      ],
+    },
+  },
+];
+
+/* =================================================================
+   HELPERS
+   ================================================================= */
+const fmt = n => (Math.round(n*10)/10).toString();
+
+function ranked(pointsObj){
+  return ROSTER.map(name=>({name, pts:pointsObj[name]||0}))
+               .sort((a,b)=>b.pts-a.pts);
+}
+function winnersOf(week){
+  const r = ranked(week.official);
+  const top = r[0].pts;
+  return r.filter(x=>x.pts===top).map(x=>x.name);
+}
+
+/* =================================================================
+   SEASON BOARD  (NAME | W1 | W2 | … | TOTAL)
+   ================================================================= */
+(function renderSeason(){
+  document.getElementById("event").textContent = SUBTITLE;
+  document.getElementById("course").textContent = COURSE;
+
+  const totals = {};
+  ROSTER.forEach(n=> totals[n] = WEEKS.reduce((s,w)=> s+(w.official[n]||0), 0));
+  const order = ROSTER.slice().sort((a,b)=> totals[b]-totals[a]);
+
+  let head = "<thead><tr><th class='rowhd'>Player</th>";
+  WEEKS.forEach(w=> head += `<th>W${w.n}</th>`);
+  head += "<th>Total</th></tr></thead>";
+
+  // the sole winner of each week (got the top points that week); null if tied
+  const weekWinner = WEEKS.map(w=>{
+    const vals = ROSTER.map(n=>w.official[n]).filter(v=>v!=null);
+    const mx = Math.max(...vals);
+    const top = ROSTER.filter(n=>w.official[n]===mx);
+    return top.length===1 ? top[0] : null;
+  });
+  const topTotal = Math.max(...order.map(n=>totals[n]));
+
+  let body = "<tbody>";
+  order.forEach(name=>{
+    body += `<tr><td class='name'>${name}</td>`;
+    WEEKS.forEach((w,wi)=>{
+      const v = w.official[name];
+      if(v==null){ body += `<td class='wk'>–</td>`; return; }
+      const cls = weekWinner[wi]===name ? "grn" : "red";   // week winner = green
+      body += `<td class='${cls}'>${fmt(v)}</td>`;
+    });
+    const tcls = totals[name]===topTotal ? "grn" : "red";   // season leader = green
+    body += `<td class='${tcls}'>${fmt(totals[name])}</td></tr>`;
+  });
+  body += "</tbody>";
+  document.getElementById("season").innerHTML = head + body;
+})();
+
+/* =================================================================
+   PER-WEEK PANELS  (winner + optional hole-by-hole match board)
+   ================================================================= */
+function leadersBoard(week){
+  const {par, players} = week.card;
+  const total = p => p.match[p.match.length-1];
+  const holeLead = par.map((_,h)=> Math.max(...players.map(p=>p.match[h])));
+  const order = players.slice().sort((a,b)=> total(b)-total(a));
+
+  let head = "<thead><tr><th class='prior' rowspan='2'>Hole</th><th class='rowhd'>Player</th>";
+  for(let h=1;h<=par.length;h++) head += `<th>${h}</th>`;
+  head += "</tr><tr class='par'><th class='rowhd'>Par</th>";
+  par.forEach(p=> head += `<td>${p}</td>`);
+  head += "</tr></thead>";
+
+  let body = "<tbody>";
+  order.forEach(p=>{
+    body += `<tr><td class='prior'>${fmt(total(p))}</td><td class='name'>${p.name}</td>`;
+    p.match.forEach((v,h)=>{
+      const cls = v>=holeLead[h] ? "grn" : "red";   // leading cumulatively = green
+      body += `<td class='${cls}'>${fmt(v)}</td>`;
+    });
+    body += "</tr>";
+  });
+  body += "</tbody>";
+  return `<div class="cap-wrap"><div class="cap"><span>Leaders</span></div></div>`+
+         `<section class="board"><div class="scroll"><table>${head+body}</table></div></section>`;
+}
+
+(function renderWeeks(){
+  const tabs = document.getElementById("tabs");
+  const panels = document.getElementById("panels");
+  WEEKS.forEach((w,i)=>{
+    const wins = winnersOf(w).join(" & ");
+    const meta = `Winner · ${wins}`;
+
+    const tab = document.createElement("button");
+    tab.className = "tab"; tab.textContent = "Week "+w.n;
+    tab.dataset.idx = i;
+    tabs.appendChild(tab);
+
+    const panel = document.createElement("div");
+    panel.className = "panel"; panel.dataset.idx = i;
+    panel.innerHTML =
+      `<div class="week-head"><h2>Week ${w.n}</h2>`+
+      (meta?`<div class="meta">${meta}</div>`:"")+`</div>`+
+      (w.card ? leadersBoard(w) : "");
+    panels.appendChild(panel);
+  });
+
+  const all = [...tabs.children], pan = [...panels.children];
+  function show(idx){
+    all.forEach(t=> t.classList.toggle("active", +t.dataset.idx===idx));
+    pan.forEach(p=> p.classList.toggle("active", +p.dataset.idx===idx));
+  }
+  all.forEach(t=> t.addEventListener("click", ()=> show(+t.dataset.idx)));
+  show(WEEKS.length-1);   // default to latest week
+})();
+</script>
+</body>
+</html>

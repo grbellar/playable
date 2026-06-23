@@ -1,0 +1,12 @@
+services:
+  playable:
+    build: .
+    container_name: playable
+    restart: unless-stopped
+    networks:
+      - web
+
+networks:
+  web:
+    name: web
+    external: true
