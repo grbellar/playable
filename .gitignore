@@ -1,0 +1,6 @@
+# Scorecard photos — source material for the board, not shipped by the Dockerfile
+*.jpeg
+*.jpg
+*.HEIC
+*.heic
+*.png
